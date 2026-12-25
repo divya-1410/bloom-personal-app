@@ -9,3 +9,14 @@ export function decide(hasCache: boolean, meta: SyncMeta, remoteAt: string | nul
   if (hasCache && meta.dirty) return meta.base === remoteAt ? 'cache' : 'conflict';
   return 'remote';
 }
+
+export type GateView = 'misconfigured' | 'loading' | 'signin' | 'profile' | 'app';
+
+/** The app is reachable only by a signed-in user with loaded data and a completed profile. */
+export function gateView(s: { configured: boolean; checking: boolean; signedIn: boolean; dataReady: boolean; profileDone: boolean }): GateView {
+  if (!s.configured) return 'misconfigured';
+  if (s.checking) return 'loading';
+  if (!s.signedIn) return 'signin';
+  if (!s.dataReady) return 'loading';
+  return s.profileDone ? 'app' : 'profile';
+}

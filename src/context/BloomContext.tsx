@@ -4,7 +4,6 @@ import { generateId, toISODate } from '../lib/date';
 import {
   getSupabaseClient,
   isSupabaseConfigured,
-  saveRuntimeSupabaseConfig,
 } from '../lib/supabase';
 import { rollover } from '../lib/schedule';
 import { useCloudSync } from './useCloudSync';
@@ -41,6 +40,7 @@ interface BloomContextValue {
   authUser: AuthUser | null;
   syncStatus: SyncStatus;
   supabaseReady: boolean;
+  dataReady: boolean;
   toasts: ToastMessage[];
   pushToast: (text: string, tone?: ToastMessage['tone']) => void;
 
@@ -110,8 +110,6 @@ interface BloomContextValue {
   resetDemoData: () => void;
 
   // Actions — Auth & Cloud Sync
-  configureSupabase: (url: string, anonKey: string) => void;
-  clearSupabaseConfig: () => void;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, name: string) => Promise<void>;
   signInWithMagicLink: (email: string) => Promise<void>;
@@ -146,7 +144,7 @@ function loadInitialState(): BloomState {
 export function BloomProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<BloomState>(() => loadInitialState());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [configVersion, setConfigVersion] = useState(0);
+  const configVersion = 0;
 
   const todayIso = toISODate();
   const supabaseReady = useMemo(() => isSupabaseConfigured(), [configVersion]);
@@ -184,7 +182,7 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
     });
   }, [todayIso]);
 
-  const { authUser, syncStatus, signOut, syncNow } = useCloudSync(state, setState, loadInitialState, pushToast, configVersion);
+  const { authUser, syncStatus, signOut, syncNow, dataReady } = useCloudSync(state, setState, loadInitialState, pushToast, configVersion);
 
   // Derived Metrics
   const activeHabits = useMemo(() => rollover(state, todayIso).habits.filter((h) => !h.archived), [state, todayIso]);
@@ -867,21 +865,6 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
   }, [pushToast]);
 
   // --- SUPABASE AUTH & SYNC ---
-  const configureSupabase = useCallback(
-    (url: string, anonKey: string) => {
-      saveRuntimeSupabaseConfig({ url, anonKey });
-      setConfigVersion((v) => v + 1);
-      pushToast('Cloud connection configured', 'success');
-    },
-    [pushToast]
-  );
-
-  const clearSupabaseConfig = useCallback(() => {
-    saveRuntimeSupabaseConfig(null);
-    setConfigVersion((v) => v + 1);
-    pushToast('Switched to Local Mode', 'info');
-  }, [pushToast]);
-
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
       const client = getSupabaseClient();
@@ -941,6 +924,7 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
         authUser,
         syncStatus,
         supabaseReady,
+        dataReady,
         toasts,
         pushToast,
         completedHabitsCount,
@@ -992,8 +976,6 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
         toggleWidget,
         importStateJson,
         resetDemoData: confirmed('Replace everything with sample data? This also syncs to your account.', resetDemoData),
-        configureSupabase,
-        clearSupabaseConfig,
         signInWithEmail,
         signUpWithEmail,
         signInWithMagicLink,

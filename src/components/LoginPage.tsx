@@ -1,79 +1,121 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBloom } from '../context/BloomContext';
 import { getSupabaseClient } from '../lib/supabase';
+import { gateView } from '../lib/syncLogic';
 
 type Mode = 'signin' | 'signup' | 'magic';
 const LABELS: Record<Mode, string> = { signin: 'Sign in', signup: 'Create account', magic: 'Magic link' };
+const GOALS = [['waterGoal', 'Daily water (glasses)'], ['sleepGoal', 'Sleep (hours)'], ['stepGoal', 'Daily steps'], ['readingGoal', 'Books per year']] as const;
 
-/** Shows the login page until the person signs in or chooses local mode. */
-export function LoginGate({ children, onSetup }: { children: ReactNode; onSetup: () => void }) {
-  const { authUser, supabaseReady, signInWithEmail, signUpWithEmail, signInWithMagicLink, resetPassword } = useBloom();
-  const [skipped, setSkipped] = useState(() => sessionStorage.getItem('bloom_local') === '1');
-  const [checking, setChecking] = useState(() => Boolean(getSupabaseClient()));
+function Panel({ children, onSubmit }: { children: ReactNode; onSubmit?: (e: FormEvent<HTMLFormElement>) => void }) {
+  return (
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
+      <form className="bloom-card" onSubmit={(e) => { e.preventDefault(); onSubmit?.(e); }}
+        style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h1 className="bloom-card-title" style={{ fontSize: 40, textAlign: 'center', margin: 0 }}>Bloom</h1>
+        {children}
+      </form>
+    </main>
+  );
+}
+
+/** Nothing inside renders without a signed-in user. */
+export function LoginGate({ children }: { children: ReactNode }) {
+  const { state, authUser, dataReady, syncStatus, supabaseReady, updateProfile, signOut,
+    signInWithEmail, signUpWithEmail, signInWithMagicLink, resetPassword } = useBloom();
+  const [checking, setChecking] = useState(supabaseReady);
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [completedFor, setCompletedFor] = useState('');
 
   useEffect(() => {
     void getSupabaseClient()?.auth.getSession().finally(() => setChecking(false));
-  }, [supabaseReady]);
+  }, []);
 
-  const skip = () => {
-    sessionStorage.setItem('bloom_local', '1');
-    setSkipped(true);
-  };
-
-  const run = async (action: () => Promise<void>) => {
-    setError('');
-    setBusy(true);
-    try { await action(); } catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong.'); }
+  const run = async (action: () => Promise<unknown>, done = '') => {
+    setError(''); setNotice(''); setBusy(true);
+    try { await action(); setNotice(done); } catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong.'); }
     setBusy(false);
   };
 
-  if (authUser || skipped) return <>{children}</>;
-  if (checking) return null;
+  const view = gateView({
+    configured: supabaseReady, checking, signedIn: Boolean(authUser), dataReady,
+    profileDone: Boolean(authUser && (authUser.profileComplete || completedFor === authUser.id)),
+  });
+  const messages = (
+    <>
+      {error && <p role="alert" style={{ color: '#8b362d', margin: 0 }}>{error}</p>}
+      {notice && <p role="status" style={{ margin: 0 }}>{notice}</p>}
+    </>
+  );
+
+  if (view === 'app') return <>{children}</>;
+
+  if (view === 'misconfigured') return (
+    <Panel>
+      <p role="alert">Bloom can’t start: Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then restart or redeploy.</p>
+    </Panel>
+  );
+
+  if (view === 'loading') return (
+    <Panel>
+      {authUser && syncStatus === 'error' ? (
+        <>
+          <p role="alert">Couldn’t load your data. Check your connection and that the database schema is installed.</p>
+          <button type="button" className="btn-espresso" onClick={() => window.location.reload()}>Retry</button>
+          <button type="button" className="btn-soft" onClick={() => void signOut()}>Sign out</button>
+        </>
+      ) : <p style={{ textAlign: 'center' }}>Loading…</p>}
+    </Panel>
+  );
+
+  if (view === 'profile' && authUser) return (
+    <Panel onSubmit={(e) => {
+      const data = new FormData(e.currentTarget);
+      const name = String(data.get('name')).trim();
+      if (!name) return setError('Enter your name.');
+      void run(async () => {
+        const { error: failed } = await getSupabaseClient()!.auth.updateUser({ data: { name, profile_complete: true } });
+        if (failed) throw failed;
+        updateProfile({ name, ...Object.fromEntries(GOALS.map(([key]) => [key, Number(data.get(key))])) });
+        setCompletedFor(authUser.id);
+      });
+    }}>
+      <p style={{ margin: 0 }}>Complete your profile</p>
+      <label className="field-label">Name<input name="name" className="field-input" defaultValue={state.profile.name} required /></label>
+      {GOALS.map(([key, label]) => (
+        <label key={key} className="field-label">{label}<input name={key} type="number" min={1} className="field-input" defaultValue={state.profile[key]} required /></label>
+      ))}
+      {messages}
+      <button type="submit" className="btn-espresso" disabled={busy}>Enter Bloom</button>
+      <button type="button" className="btn-soft" onClick={() => void signOut()}>Sign out</button>
+    </Panel>
+  );
 
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
-      <form className="bloom-card" style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(() => mode === 'signin' ? signInWithEmail(email, password)
-            : mode === 'signup' ? signUpWithEmail(email, password, '')
-            : signInWithMagicLink(email));
-        }}>
-        <h1 className="bloom-card-title" style={{ fontSize: 40, textAlign: 'center', margin: 0 }}>Bloom</h1>
-        {supabaseReady ? (
-          <>
-            <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-              {(Object.keys(LABELS) as Mode[]).map((m) => (
-                <button key={m} type="button" className={mode === m ? 'btn-espresso' : 'btn-soft'} onClick={() => setMode(m)}>{LABELS[m]}</button>
-              ))}
-            </div>
-            <label className="field-label">Email
-              <input type="email" className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </label>
-            {mode !== 'magic' && (
-              <label className="field-label">Password
-                <input type="password" className="field-input" minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required />
-              </label>
-            )}
-            {error && <p role="alert" style={{ color: '#8b463d', margin: 0 }}>{error}</p>}
-            <button type="submit" className="btn-espresso" disabled={busy}>{busy ? 'Please wait…' : LABELS[mode]}</button>
-            {mode === 'signin' && (
-              <button type="button" onClick={() => email ? void run(() => resetPassword(email)) : setError('Enter your email first.')}>Forgot password?</button>
-            )}
-          </>
-        ) : (
-          <>
-            <p style={{ textAlign: 'center' }}>Accounts need a Supabase connection.</p>
-            <button type="button" className="btn-espresso" onClick={() => { skip(); onSetup(); }}>Connect Supabase</button>
-          </>
-        )}
-        <button type="button" className="btn-soft" onClick={skip}>Continue without an account</button>
-      </form>
-    </main>
+    <Panel onSubmit={() => {
+      if (mode === 'signin') void run(() => signInWithEmail(email, password));
+      else if (mode === 'signup') void run(() => signUpWithEmail(email, password, ''), 'Check your email to confirm your account.');
+      else void run(() => signInWithMagicLink(email), 'Check your email for the sign-in link.');
+    }}>
+      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+        {(Object.keys(LABELS) as Mode[]).map((m) => (
+          <button key={m} type="button" className={mode === m ? 'btn-espresso' : 'btn-soft'} onClick={() => setMode(m)}>{LABELS[m]}</button>
+        ))}
+      </div>
+      <label className="field-label">Email<input type="email" className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+      {mode !== 'magic' && (
+        <label className="field-label">Password<input type="password" className="field-input" minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+      )}
+      {messages}
+      <button type="submit" className="btn-espresso" disabled={busy}>{busy ? 'Please wait…' : LABELS[mode]}</button>
+      {mode === 'signin' && (
+        <button type="button" onClick={() => email ? void run(() => resetPassword(email), 'Password reset link sent.') : setError('Enter your email first.')}>Forgot password?</button>
+      )}
+    </Panel>
   );
 }

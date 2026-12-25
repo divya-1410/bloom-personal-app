@@ -11,7 +11,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { useBloom } from '../context/BloomContext';
-import { getSupabaseConfig } from '../lib/supabase';
 import type { DashboardWidgets, SceneTime, ThemeWarmth } from '../types/bloom';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -37,30 +36,15 @@ export function SettingsPage() {
     state,
     authUser,
     syncStatus,
-    supabaseReady,
     updateProfile,
     toggleWidget,
-    configureSupabase,
-    clearSupabaseConfig,
-    signInWithEmail,
-    signUpWithEmail,
-    signInWithMagicLink,
     signOut,
-    resetPassword,
     syncNow,
     importStateJson,
     resetDemoData,
     pushToast,
   } = useBloom();
 
-  const existingCfg = getSupabaseConfig();
-  const [sbUrl, setSbUrl] = useState(existingCfg?.url || '');
-  const [sbKey, setSbKey] = useState(existingCfg?.anonKey || '');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'magic'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(
     () => (window as unknown as { bloomInstall?: BeforeInstallPromptEvent }).bloomInstall ?? null
   );
@@ -73,21 +57,6 @@ export function SettingsPage() {
     window.addEventListener('beforeinstallprompt', handler);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthBusy(true);
-    try {
-      if (authMode === 'signin') await signInWithEmail(email, password);
-      else if (authMode === 'signup') await signUpWithEmail(email, password, '');
-      else await signInWithMagicLink(email);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -281,34 +250,9 @@ export function SettingsPage() {
             </p>
           </div>
 
-          {!supabaseReady ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!sbUrl.trim() || !sbKey.trim()) return;
-                configureSupabase(sbUrl.trim(), sbKey.trim());
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-            >
-              <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(167,140,109,0.14)', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                Currently running in <strong>Local Mode</strong> — all changes save automatically in your browser. Connect your Supabase project below (or via <code>.env</code>) to enable cloud sync & accounts.
-              </div>
-              <div>
-                <label className="field-label" htmlFor="sb-url">Supabase Project URL</label>
-                <input id="sb-url" className="field-input" placeholder="https://xxxx.supabase.co" value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} />
-              </div>
-              <div>
-                <label className="field-label" htmlFor="sb-key">Supabase Anon Public Key</label>
-                <input id="sb-key" className="field-input" placeholder="eyJhbGciOi..." value={sbKey} onChange={(e) => setSbKey(e.target.value)} />
-              </div>
-              <button type="submit" className="btn-espresso" style={{ alignSelf: 'flex-start' }}>
-                Connect Supabase
-              </button>
-            </form>
-          ) : authUser ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(115,152,121,0.14)', fontSize: 13 }}>
-                Signed in as <strong>{authUser.email}</strong>
+                Signed in as <strong>{authUser?.email}</strong>
                 {state.lastSyncedAt && (
                   <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
                     Last synced: {new Date(state.lastSyncedAt).toLocaleString()}
@@ -320,41 +264,8 @@ export function SettingsPage() {
                   <RefreshCw size={14} /> Sync now
                 </button>
                 <button type="button" className="btn-soft" onClick={() => void signOut()}>Sign out</button>
-                <button type="button" className="btn-soft" onClick={clearSupabaseConfig}>Disconnect</button>
               </div>
             </div>
-          ) : (
-            <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="segmented" style={{ alignSelf: 'flex-start' }}>
-                <button type="button" className={`segmented-btn ${authMode === 'signin' ? 'active' : ''}`} onClick={() => setAuthMode('signin')}>Sign in</button>
-                <button type="button" className={`segmented-btn ${authMode === 'signup' ? 'active' : ''}`} onClick={() => setAuthMode('signup')}>Create account</button>
-                <button type="button" className={`segmented-btn ${authMode === 'magic' ? 'active' : ''}`} onClick={() => setAuthMode('magic')}>Magic link</button>
-              </div>
-              {authMode === 'signin' && (
-                <button type="button" className="btn-soft" onClick={() => {
-                  if (!email) return setAuthError('Enter your email first.');
-                  resetPassword(email).catch((e) => setAuthError(e.message));
-                }}>Forgot password?</button>
-              )}
-              <div>
-                <label className="field-label">Email</label>
-                <input type="email" className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              </div>
-              {authMode !== 'magic' && (
-                <div>
-                  <label className="field-label">Password</label>
-                  <input type="password" className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
-                </div>
-              )}
-              {authError && <div style={{ color: '#8b362d', fontSize: 12.5 }}>{authError}</div>}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="submit" className="btn-espresso" disabled={authBusy}>
-                  {authBusy ? 'Working...' : authMode === 'signin' ? 'Sign in' : authMode === 'signup' ? 'Sign up' : 'Send magic link'}
-                </button>
-                <button type="button" className="btn-soft" onClick={clearSupabaseConfig}>Use local mode</button>
-              </div>
-            </form>
-          )}
         </section>
 
         {/* Data Backup & PWA Install */}

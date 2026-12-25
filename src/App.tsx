@@ -1,5 +1,5 @@
 import { LoginGate } from './components/LoginPage';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { QuickAddModal } from './components/QuickAddModal';
 import { BloomProvider } from './context/BloomContext';
@@ -16,6 +16,7 @@ import { useHashRoute, useReminders } from './lib/useAppEffects';
 function BloomRouter() {
   const [route, setRoute] = useHashRoute();
   useReminders();
+  useEffect(() => { document.documentElement.dataset.page = route; }, [route]);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddTab, setQuickAddTab] = useState<'task' | 'habit' | 'book' | 'journal'>('task');
 
@@ -25,7 +26,7 @@ function BloomRouter() {
   };
 
   return (
-    <LoginGate onSetup={() => setRoute('settings')}>
+    <LoginGate>
     <AppShell route={route} onNavigate={setRoute} onQuickAdd={() => openQuickAdd('task')}>
       {route === 'today' && <TodayPage onNavigate={setRoute} onQuickAdd={openQuickAdd} />}
       {route === 'planner' && <PlannerPage />}

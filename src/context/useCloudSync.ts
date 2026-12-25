@@ -14,6 +14,10 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
 }
 
+function forget(userId: string) {
+  for (const suffix of ['', ':meta', ':conflict']) localStorage.removeItem(stateKey(userId) + suffix);
+}
+
 /** Empty account: keeps the starter habits and rituals, none of the sample history. */
 function blankState(user: AuthUser): BloomState {
   const s = createSeedState();
@@ -37,6 +41,7 @@ export function useCloudSync(
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
   const [ready, setReady] = useState(0);
+  const [cached, setCached] = useState(false);
   const owner = useRef<string | null>(null);
   const hydrated = useRef(false);
   const synced = useRef<BloomState | null>(null);
@@ -47,12 +52,11 @@ export function useCloudSync(
 
   // Persist under the current owner's key only.
   useEffect(() => {
+    if (!owner.current) return; // nothing is stored while signed out
     const key = stateKey(owner.current);
     write(key, state);
-    if (owner.current) {
-      if (synced.current !== state) meta.current.dirty = true;
-      write(`${key}:meta`, meta.current);
-    }
+    if (synced.current !== state) meta.current.dirty = true;
+    write(`${key}:meta`, meta.current);
   }, [state]);
 
   const show = useCallback((next: BloomState) => {
@@ -92,6 +96,8 @@ export function useCloudSync(
       const cache = read<BloomState>(key);
       meta.current = read<SyncMeta>(`${key}:meta`) || { base: null, dirty: false };
       owner.current = user.id;
+      setReady(0);
+      setCached(Boolean(cache));
       hydrated.current = false;
       const shown = cache || blankState(user);
       synced.current = shown;
@@ -114,7 +120,9 @@ export function useCloudSync(
           write(`${key}:meta`, meta.current);
           setSyncStatus('synced');
         } else {
-          if (choice === 'new' && window.confirm('Copy the data on this device into this account? Choose Cancel to start empty.')) {
+          const legacy = choice === 'new' && !localStorage.getItem('bloom_legacy_offered') && read<BloomState>(stateKey(null));
+          if (legacy) write('bloom_legacy_offered', 1);
+          if (legacy && window.confirm('Copy the data on this device into this account? Choose Cancel to start empty.')) {
             const guest = loadGuest();
             show({ ...guest, profile: { ...guest.profile, name: shown.profile.name, email: user.email } });
           }
@@ -130,10 +138,13 @@ export function useCloudSync(
     const leave = () => {
       setAuthUser(null);
       setSyncStatus('local');
+      setReady(0);
+      setCached(false);
       if (!owner.current) return;
+      if (!meta.current.dirty) forget(owner.current);
       owner.current = null;
       hydrated.current = false;
-      show(loadGuest());
+      show(createSeedState()); // placeholder, never visible while signed out
     };
 
     let current: AuthUser | null = null;
@@ -150,7 +161,7 @@ export function useCloudSync(
         const u = session?.user;
         if (!u) { current = null; leave(); return; }
         if (current?.id === u.id) return;
-        current = { id: u.id, email: u.email || '', name: u.user_metadata?.name };
+        current = { id: u.id, email: u.email || '', name: u.user_metadata?.name, profileComplete: Boolean(u.user_metadata?.profile_complete) };
         setAuthUser(current);
         void hydrate(current);
       }, 0);
@@ -196,13 +207,11 @@ export function useCloudSync(
   const signOut = useCallback(async () => {
     const id = owner.current;
     if (id && meta.current.dirty) await push(id);
-    const unsynced = meta.current.dirty;
+    if (id && meta.current.dirty && !window.confirm('Some changes are not synced and will be lost. Sign out anyway?')) return;
+    meta.current.dirty = false;
     await getSupabaseClient()?.auth.signOut();
-    // Synced copies are removed; unsynced ones stay under this account's own key.
-    if (id && !unsynced) window.setTimeout(() => {
-      localStorage.removeItem(stateKey(id));
-      localStorage.removeItem(`${stateKey(id)}:meta`);
-    }, 100);
+    if (id) window.setTimeout(() => forget(id), 100);
+    sessionStorage.clear();
     pushToast('Signed out', 'info');
   }, [push, pushToast]);
 
@@ -212,5 +221,5 @@ export function useCloudSync(
     pushToast(ok ? 'Synced to cloud' : 'Sync failed. Reload to get the latest cloud copy.', ok ? 'success' : 'error');
   }, [authUser, push, pushToast]);
 
-  return { authUser, syncStatus, signOut, syncNow };
+  return { authUser, syncStatus, signOut, syncNow, dataReady: ready > 0 || cached };
 }

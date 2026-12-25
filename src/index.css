@@ -3,8 +3,8 @@
    ================================================================ */
 
 :root {
-  --bg-canvas: #e6e1d9;
-  --bg-canvas-deep: #dcd5cb;
+  --bg-canvas: #cfd2f7;
+  --bg-canvas-deep: #d591e7;
   --bg-sidebar: #ded7ce;
   --bg-card: #f1ede6;
   --bg-card-hover: #f4f0ea;
@@ -12,14 +12,14 @@
   --bg-pill: rgba(255, 252, 247, 0.68);
   --bg-input: #f6f3ed;
 
-  --ink-primary: #2d2520;
-  --ink-secondary: #5c5047;
+  --ink-primary: #b972bc;
+  --ink-secondary: #6e4c84;
   --ink-muted: #7f7268;
   --ink-faint: #a1958b;
 
   --accent-espresso: #7a543e;
   --accent-espresso-hover: #644330;
-  --accent-espresso-soft: rgba(120, 83, 61, 0.14);
+  --accent-espresso-soft: rgba(109, 76, 141, 0.868);
   --accent-terracotta: #b77d71;
   --accent-sage: #7c9e80;
   --accent-lavender: #847fb0;

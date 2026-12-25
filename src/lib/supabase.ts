@@ -1,45 +1,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { BloomState } from '../types/bloom';
 
-const STORAGE_CONFIG_KEY = 'bloom_supabase_runtime_config_v1';
-
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
 }
 
 export function getSupabaseConfig(): SupabaseConfig | null {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-  if (envUrl && envKey) {
-    return { url: envUrl.trim(), anonKey: envKey.trim() };
-  }
-
-  try {
-    const raw = localStorage.getItem(STORAGE_CONFIG_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SupabaseConfig>;
-    if (parsed.url && parsed.anonKey) {
-      return { url: parsed.url.trim(), anonKey: parsed.anonKey.trim() };
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
-export function saveRuntimeSupabaseConfig(config: SupabaseConfig | null): void {
-  if (!config) {
-    localStorage.removeItem(STORAGE_CONFIG_KEY);
-    cachedClient = null;
-    cachedSignature = '';
-    return;
-  }
-  localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(config));
-  cachedClient = null;
-  cachedSignature = '';
+  const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
+  return url && anonKey ? { url, anonKey } : null;
 }
 
 let cachedClient: SupabaseClient | null = null;
