@@ -244,6 +244,7 @@ export interface BloomState {
 
 export interface AuthUser {
   profileComplete?: boolean;
+  phone?: string;
   id: string;
   email: string;
   name?: string;

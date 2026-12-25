@@ -23,7 +23,7 @@ function blankState(user: AuthUser): BloomState {
   const s = createSeedState();
   return {
     ...s,
-    profile: { ...s.profile, name: user.name || user.email.split('@')[0], email: user.email },
+    profile: { ...s.profile, name: user.name || user.email.split('@')[0] || '', email: user.email },
     habits: s.habits.map((h) => ({ ...h, streak: 0 })),
     habitLogs: {}, consistencyHistory: {}, waterLogs: {}, sleepLogs: {}, wellnessDays: {},
     moodEntries: [], tasks: [], books: [], quotes: [], goals: [], visionBoard: [], journalEntries: [],
@@ -161,7 +161,7 @@ export function useCloudSync(
         const u = session?.user;
         if (!u) { current = null; leave(); return; }
         if (current?.id === u.id) return;
-        current = { id: u.id, email: u.email || '', name: u.user_metadata?.name, profileComplete: Boolean(u.user_metadata?.profile_complete) };
+        current = { id: u.id, email: u.email || '', phone: u.phone || '', name: u.user_metadata?.name, profileComplete: Boolean(u.user_metadata?.profile_complete) };
         setAuthUser(current);
         void hydrate(current);
       }, 0);

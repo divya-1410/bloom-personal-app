@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useBloom } from '../context/BloomContext';
 import { getSupabaseClient } from '../lib/supabase';
 import { gateView } from '../lib/syncLogic';
+import { PhoneAuth } from './PhoneAuth';
 
 type Mode = 'signin' | 'signup' | 'magic';
 const LABELS: Record<Mode, string> = { signin: 'Sign in', signup: 'Create account', magic: 'Magic link' };
@@ -31,6 +32,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [completedFor, setCompletedFor] = useState('');
+  const [method, setMethod] = useState<'email' | 'phone'>('email');
 
   useEffect(() => {
     void getSupabaseClient()?.auth.getSession().finally(() => setChecking(false));
@@ -96,12 +98,31 @@ export function LoginGate({ children }: { children: ReactNode }) {
     </Panel>
   );
 
+  const methods = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <button type="button" className={method === 'email' ? 'btn-espresso' : 'btn-soft'} onClick={() => setMethod('email')}>Continue with Email</button>
+      <button type="button" className={method === 'phone' ? 'btn-espresso' : 'btn-soft'} onClick={() => setMethod('phone')}>Continue with Phone</button>
+    </div>
+  );
+
+  // PhoneAuth has its own form, so it cannot sit inside Panel's form.
+  if (method === 'phone') return (
+    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
+      <div className="bloom-card" style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h1 className="bloom-card-title" style={{ fontSize: 40, textAlign: 'center', margin: 0 }}>Bloom</h1>
+        {methods}
+        <PhoneAuth />
+      </div>
+    </main>
+  );
+
   return (
     <Panel onSubmit={() => {
       if (mode === 'signin') void run(() => signInWithEmail(email, password));
       else if (mode === 'signup') void run(() => signUpWithEmail(email, password, ''), 'Check your email to confirm your account.');
       else void run(() => signInWithMagicLink(email), 'Check your email for the sign-in link.');
     }}>
+      {methods}
       <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
         {(Object.keys(LABELS) as Mode[]).map((m) => (
           <button key={m} type="button" className={mode === m ? 'btn-espresso' : 'btn-soft'} onClick={() => setMode(m)}>{LABELS[m]}</button>

@@ -6,6 +6,7 @@ import {
   isSupabaseConfigured,
 } from '../lib/supabase';
 import { rollover } from '../lib/schedule';
+import { siteUrl } from '../lib/siteUrl';
 import { useCloudSync } from './useCloudSync';
 import type {
   AuthUser,
@@ -883,7 +884,7 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
       const { error } = await client.auth.signUp({
         email,
         password,
-        options: { data: { name } },
+        options: { data: { name }, emailRedirectTo: siteUrl() },
       });
       if (error) throw error;
       pushToast('Account created — check your email if verification is enabled', 'success');
@@ -897,7 +898,7 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
       if (!client) throw new Error('Supabase is not configured yet.');
       const { error } = await client.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: window.location.origin },
+        options: { emailRedirectTo: siteUrl() },
       });
       if (error) throw error;
       pushToast('Magic sign-in link sent to your inbox', 'success');
@@ -908,7 +909,7 @@ export function BloomProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     const client = getSupabaseClient();
     if (!client) throw new Error('Supabase is not configured yet.');
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: siteUrl() });
     if (error) throw error;
     pushToast('Password reset link sent', 'success');
   }, [pushToast]);

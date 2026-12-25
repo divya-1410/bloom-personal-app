@@ -252,7 +252,7 @@ export function SettingsPage() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ padding: '12px 14px', borderRadius: 14, background: 'rgba(115,152,121,0.14)', fontSize: 13 }}>
-                Signed in as <strong>{authUser?.email}</strong>
+                Signed in as <strong>{authUser?.email || `+${authUser?.phone}`}</strong>
                 {state.lastSyncedAt && (
                   <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 2 }}>
                     Last synced: {new Date(state.lastSyncedAt).toLocaleString()}
