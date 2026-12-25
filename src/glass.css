@@ -1,0 +1,74 @@
+/* Water background and frosted-glass surfaces. Remove the import in main.tsx to undo. */
+body {
+  background: transparent;
+}
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #4f8fa8 url('/water-bg.jpg') center / cover no-repeat;
+}
+.bloom-card:not(.sleep-card):not(.library-card):not(.orchard-card):not(.breathe-card),
+.bloom-sidebar,
+.modal-panel {
+  background: rgba(241, 237, 230, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+}
+
+/* Glossy finish */
+html::before {
+  filter: saturate(1.3) brightness(1.08);
+}
+.bloom-card:not(.sleep-card):not(.library-card):not(.orchard-card):not(.breathe-card),
+.bloom-sidebar {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(241, 237, 230, 0.55) 45%, rgba(255, 255, 255, 0.66));
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 #fff, 0 14px 34px rgba(16, 58, 78, 0.28);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(170%);
+}
+.habit-tile {
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.8), inset 0 -4px 8px rgba(58, 44, 34, 0.08), 0 7px 14px rgba(31, 62, 78, 0.2);
+}
+.habit-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 55%;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent);
+  pointer-events: none;
+}
+.habit-tile:hover {
+  transform: translateY(-5px);
+  box-shadow: inset 0 2px 1px #fff, 0 14px 24px rgba(31, 62, 78, 0.28);
+}
+
+/* Flowing lake: softened photo, slow ripples */
+html::before { filter: saturate(.8) brightness(1.08); }
+html::after {
+  content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    repeating-radial-gradient(ellipse at 30% 40%, transparent 0 46px, rgba(255,255,255,.09) 50px, transparent 56px),
+    linear-gradient(160deg, rgba(230,225,217,.5), rgba(124,158,128,.18) 50%, rgba(123,155,178,.3));
+  animation: lake 18s ease-in-out infinite alternate;
+}
+@keyframes lake { to { transform: translate3d(3%, 2%, 0) scale(1.06); } }
+
+/* Condensation droplets */
+.bloom-card { position: relative; }
+.bloom-card::after, .habit-tile::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(circle at 93% 9%, #fff 0 1.5px, rgba(255,255,255,.25) 3px 5px, rgba(50,90,110,.22) 6px, transparent 7px),
+    radial-gradient(circle at 88% 17%, #fff 0 1px, rgba(255,255,255,.3) 2px 3px, rgba(50,90,110,.2) 4px, transparent 5px),
+    radial-gradient(circle at 6% 92%, #fff 0 1px, rgba(255,255,255,.3) 2px 4px, rgba(50,90,110,.18) 5px, transparent 6px),
+    linear-gradient(165deg, rgba(255,255,255,.38), transparent 32%);
+}
+.water-ripple { animation: ripple 3.5s ease-in-out infinite alternate; }
+@keyframes ripple { from { transform: translateX(-7px); } to { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { html::after, .water-ripple { animation: none; } }
+body.reduce-motion .water-ripple { animation: none; }

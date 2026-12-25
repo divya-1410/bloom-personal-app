@@ -1,0 +1,121 @@
+
+/* Original colourful liquid-glass background */
+html {
+  background: var(--bg-canvas, #b1cfdf);
+}
+
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/liquid-a.svg') center / 100% 100%;
+  animation: liquid 16s ease-in-out infinite alternate;
+}
+
+html::after {
+  background-image: url('/liquid-b.svg');
+  opacity: .75;
+  animation-duration: 23s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes liquid {
+  from {
+    transform: translate3d(-4%, -2%, 0) rotate(-3deg);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) rotate(3deg) scale(1.09);
+  }
+}
+
+/* Thick clear resin tiles */
+html:not([data-page='reading']) :is(
+  .bloom-card,
+  .habit-tile,
+  .modal-panel,
+  .toast-item
+),
+.bloom-sidebar,
+.bloom-bottom-nav,
+.mobile-more-item {
+  border: 2px solid rgba(255, 253, 248, .95);
+
+  box-shadow:
+    inset 3px 4px 4px rgba(255,255,255,.8),
+    inset -4px -6px 10px rgba(255,255,255,.12),
+    inset 0 0 0 5px rgba(255,250,242,.18),
+    0 3px 5px rgba(50,50,50,.06),
+    0 16px 30px rgba(50,50,50,.08);
+}
+
+/* Preserve individual tile colours */
+html:not([data-page='reading']) :is(
+  .bloom-card,
+  .habit-tile
+) {
+  position: relative;
+  transition: transform .25s ease;
+}
+
+/* Glossy highlight */
+html:not([data-page='reading']) :is(
+  .bloom-card,
+  .habit-tile
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 18% 3%,
+      rgba(255,255,255,.9),
+      transparent 22%
+    ),
+    radial-gradient(
+      circle at calc(100% - 18px) 15px,
+      #fff 0 2px,
+      rgba(120,70,30,.12) 5px,
+      transparent 6px
+    ),
+    linear-gradient(
+      170deg,
+      rgba(255,255,255,.5),
+      transparent 26%
+    );
+}
+
+/* Gentle hover interaction */
+@media (hover: hover) {
+  html:not([data-page='reading']) :is(
+    .bloom-card,
+    .habit-tile
+  ):hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* Button press interaction */
+.bloom-main button:active:not(:disabled) {
+  transform: scale(.95);
+}
+
+/* Accessibility: reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html::before,
+  html::after {
+    animation: none;
+  }
+}
+
+html:has(body.reduce-motion)::before,
+html:has(body.reduce-motion)::after {
+  animation: none;
+}
+
+/* Debug outline removed */

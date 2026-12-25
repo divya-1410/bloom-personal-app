@@ -1,0 +1,25 @@
+{
+  "name": "Bloom — Personal Life & Sanctuary",
+  "short_name": "Bloom",
+  "description": "A serene personal life-management app for habits, planning, wellness, reading, journaling, and mindful goals.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e6e1d9",
+  "theme_color": "#e6e1d9",
+  "orientation": "any",
+  "categories": ["lifestyle", "productivity", "health"],
+  "icons": [
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="g" x2="1" y2="1"><stop offset=".2" stop-color="#fff6e8"/><stop offset=".5" stop-color="#d9ac78"/><stop offset=".7" stop-color="#a8652c"/><stop offset=".9" stop-color="#5c2e10"/></linearGradient>
+<filter id="f" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".008 .014" numOctaves="4" seed="7"/><feDisplacementMap in="SourceGraphic" scale="170" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs>
+<rect x="-100" y="-100" width="600" height="600" fill="url(#g)" filter="url(#f)"/>
+</svg>
